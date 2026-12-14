@@ -127,8 +127,18 @@
       statusElement.dataset.state = state || "";
     }
 
+    function getTeamColor(name) {
+      const team = String(name).toLowerCase();
+      if (/\bblue\b/.test(team)) return "#2457c5";
+      if (/\byellow\b/.test(team)) return "#8a6d00";
+      if (/\bgreen\b/.test(team)) return "#16803c";
+      if (/\bred\b/.test(team)) return "#b42318";
+      return "";
+    }
+
     function displayWinner(dataTable) {
       if (dataTable.getNumberOfColumns() < 2 || dataTable.getNumberOfRows() === 0) {
+        winnerElement.style.color = "";
         winnerElement.textContent = "There is no winner yet.";
         return;
       }
@@ -153,6 +163,7 @@
       }
 
       if (highestScore === null || highestScore <= 0) {
+        winnerElement.style.color = "";
         winnerElement.textContent = "There is no winner yet.";
         return;
       }
@@ -161,6 +172,11 @@
         dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "Unknown"
       ));
       const formattedScore = dataTable.getFormattedValue(winnerRows[0], 1) || highestScore;
+      const teamColors = names.map(getTeamColor);
+      const leadColor = teamColors[0];
+      winnerElement.style.color = leadColor && teamColors.every((color) => color === leadColor)
+        ? leadColor
+        : "";
 
       if (names.length === 1) {
         winnerElement.textContent = `The team currently in the lead is ${names[0]} with ${formattedScore} points.`;
