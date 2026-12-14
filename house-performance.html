@@ -89,13 +89,13 @@
     const statusElement = document.getElementById("status");
     const refreshButton = document.getElementById("refresh");
     const chartElement = document.getElementById("chart");
-    const chart = new google.visualization.LineChart(chartElement);
     const houseColors = {
       red: "#b42318",
       yellow: "#d2a900",
       blue: "#2457c5",
       green: "#16803c"
     };
+    let chart = null;
     let loading = false;
     let latestDataTable = null;
 
@@ -136,6 +136,9 @@
         return;
       }
 
+      if (dataTable.getNumberOfRows() === 0) {
+        dataTable.addRow([" ", null, null, null, null]);
+      }
       latestDataTable = dataTable;
       chart.draw(dataTable, getChartOptions(dataTable));
       setStatus(`Last updated ${new Date().toLocaleTimeString()}.`);
@@ -168,8 +171,11 @@
     });
 
     google.charts.load("current", { packages: ["corechart"] });
-    google.charts.setOnLoadCallback(loadSheetData);
-    window.setInterval(loadSheetData, 60000);
+    google.charts.setOnLoadCallback(() => {
+      chart = new google.visualization.LineChart(chartElement);
+      loadSheetData();
+      window.setInterval(loadSheetData, 60000);
+    });
   </script>
 </body>
 </html>
