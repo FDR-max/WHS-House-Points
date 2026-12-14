@@ -51,15 +51,13 @@ button:disabled { cursor: wait; opacity: .65; }
 #status[data-state="error"] { color: #b42318; }
 .house-list {
   display: flex;
+  flex-direction: column;
   gap: 14px;
-  overflow-x: auto;
-  padding-bottom: 8px;
 }
 .house-card {
   display: flex;
-  min-width: 190px;
+  width: 100%;
   min-height: 150px;
-  flex: 1 0 0;
   flex-direction: column;
   justify-content: space-between;
   gap: 20px;
@@ -75,7 +73,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .house-score { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; }
 .house-score strong { font-size: 1.5rem; }
 .empty {
-  flex: 1 0 100%;
+  width: 100%;
   margin: 0;
   padding: 28px 20px;
   border: 1px solid #dce3ee;
