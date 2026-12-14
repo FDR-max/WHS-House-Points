@@ -142,17 +142,46 @@
       };
     }
 
+    function hasHousePoints(dataTable, row) {
+      for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
+        const rawValue = dataTable.getValue(row, column);
+        const points = typeof rawValue === "number"
+          ? rawValue
+          : Number(String(rawValue ?? "").replace(/,/g, "").trim());
+        if (Number.isFinite(points) && String(rawValue ?? "").trim() !== "") return true;
+      }
+      return false;
+    }
+
+    function getChartData(dataTable) {
+      const chartData = new google.visualization.DataTable();
+      for (let column = 0; column < dataTable.getNumberOfColumns(); column += 1) {
+        chartData.addColumn(dataTable.getColumnType(column), dataTable.getColumnLabel(column));
+      }
+
+      for (let row = 0; row < dataTable.getNumberOfRows(); row += 1) {
+        if (hasHousePoints(dataTable, row)) {
+          chartData.addRow(Array.from(
+            { length: dataTable.getNumberOfColumns() },
+            (_, column) => dataTable.getValue(row, column)
+          ));
+        }
+      }
+
+      if (chartData.getNumberOfRows() === 0) {
+        chartData.addRow([" ", null, null, null, null]);
+      }
+      return chartData;
+    }
+
     function drawChart(dataTable) {
       if (dataTable.getNumberOfColumns() !== 5) {
         setStatus("Expected an event column and four house columns in cells M14:Q44.", "error");
         return;
       }
 
-      if (dataTable.getNumberOfRows() === 0) {
-        dataTable.addRow([" ", null, null, null, null]);
-      }
-      latestDataTable = dataTable;
-      chart.draw(dataTable, getChartOptions(dataTable));
+      latestDataTable = getChartData(dataTable);
+      chart.draw(latestDataTable, getChartOptions(latestDataTable));
       setStatus(`Last updated ${new Date().toLocaleTimeString()}.`);
     }
 
