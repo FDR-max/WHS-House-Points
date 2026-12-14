@@ -163,9 +163,9 @@
       const formattedScore = dataTable.getFormattedValue(winnerRows[0], 1) || highestScore;
 
       if (names.length === 1) {
-        winnerElement.textContent = `The winner is ${names[0]} with ${formattedScore} points.`;
+        winnerElement.textContent = `The team currently in the lead is ${names[0]} with ${formattedScore} points.`;
       } else {
-        winnerElement.textContent = `The winners are ${names.join(" and ")} with ${formattedScore} points.`;
+        winnerElement.textContent = `The teams currently in the lead are ${names.join(" and ")} with ${formattedScore} points.`;
       }
     }
 
