@@ -140,7 +140,7 @@
           ? rawScore
           : Number(String(rawScore || "").replace(/,/g, ""));
 
-        if (!Number.isFinite(score)) continue;
+        if (!Number.isFinite(score) || score <= 0) continue;
 
         if (highestScore === null || score > highestScore) {
           highestScore = score;
