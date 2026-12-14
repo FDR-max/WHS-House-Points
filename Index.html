@@ -42,6 +42,20 @@
     }
     .navigation-link:hover { background: #1948ad; transform: translateY(-2px); }
     .navigation-link:focus-visible { outline: 3px solid #91b4ff; outline-offset: 3px; }
+    .data-link-wrap { margin-top: 16px; text-align: center; }
+    .data-link {
+      display: inline-block;
+      padding: 9px 14px;
+      border: 1px solid #2457c5;
+      border-radius: 7px;
+      color: #2457c5;
+      background: #fff;
+      font-size: .95rem;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .data-link:hover { color: #fff; background: #1948ad; }
+    .data-link:focus-visible { outline: 3px solid #91b4ff; outline-offset: 2px; }
     @media (max-width: 560px) {
       main { margin: 28px auto; }
       .navigation { grid-template-columns: 1fr; gap: 14px; }
@@ -53,9 +67,12 @@
   <main>
     <h1>WHS House Points</h1>
     <nav class="navigation" aria-label="House points pages">
-      <a class="navigation-link" href="data.html">Live House Points Ladder</a>
+      <a class="navigation-link" href="live-ladder.html">Live House Points Ladder</a>
       <a class="navigation-link" href="house-performance.html">See Your House Points</a>
     </nav>
+    <div class="data-link-wrap">
+      <a class="data-link" href="data.html">View House Points</a>
+    </div>
   </main>
 </body>
 </html>
