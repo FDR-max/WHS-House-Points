@@ -67,17 +67,17 @@ button:disabled { cursor: wait; opacity: .65; }
   box-shadow: 0 8px 24px rgb(23 32 51 / 8%);
 }
 .house-blue { color: #fff; background: #2457c5; }
-.house-yellow { color: #3b2f00; background: #f4d35e; }
+.house-yellow { color: #fff; background: #8a6d00; }
 .house-green { color: #fff; background: #16803c; }
 .house-red { color: #fff; background: #b42318; }
 .house-position {
   position: absolute;
   top: 16px;
   right: 20px;
-  font-size: 1.1rem;
+  font-size: 1.3rem;
   font-weight: 750;
 }
-.house-name { margin: 0; padding-right: 56px; font-size: 1.25rem; }
+.house-name { margin: 0; padding-right: 64px; font-size: 1.25rem; }
 .house-score { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; }
 .house-score strong { font-size: 1.5rem; }
 .empty {
