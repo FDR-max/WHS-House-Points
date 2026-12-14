@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="The WHS live house points ladder will be connected to the selected Google Sheets data.">
+  <meta name="description" content="Live WHS house points ladder, sorted by points from Google Sheets.">
   <title>Live House Points Ladder | WHS House Points</title>
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -24,36 +25,55 @@
       margin-bottom: 20px;
     }
     h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.4rem); }
-    .page-link {
+    .page-link, button {
       flex: 0 0 auto;
       padding: 8px 12px;
+      border: 0;
       border-radius: 7px;
       color: #fff;
       background: #2457c5;
+      font: inherit;
       font-size: .9rem;
       font-weight: 650;
-      text-decoration: none;
+      cursor: pointer;
     }
-    .page-link:hover { background: #1948ad; }
-    .page-link:focus-visible { outline: 3px solid #91b4ff; outline-offset: 2px; }
+    .page-link { text-decoration: none; }
+    .page-link:hover, button:hover { background: #1948ad; }
+    .page-link:focus-visible, button:focus-visible { outline: 3px solid #91b4ff; outline-offset: 2px; }
+    button:disabled { cursor: wait; opacity: .65; }
     .card {
-      padding: 24px;
+      overflow: hidden;
       border: 1px solid #dce3ee;
       border-radius: 12px;
       background: #fff;
       box-shadow: 0 8px 24px rgb(23 32 51 / 6%);
     }
-    .card p { margin: 0; color: #526078; line-height: 1.6; }
-    .sheet-link {
-      display: inline-block;
-      margin-top: 18px;
-      color: #2457c5;
-      font-weight: 650;
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 20px;
+      border-bottom: 1px solid #e7ebf2;
     }
+    #status { margin: 0; color: #526078; font-size: .95rem; }
+    #status[data-state="error"] { color: #b42318; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 13px 20px; border-bottom: 1px solid #e7ebf2; }
+    th { color: #34425c; background: #f8faff; font-size: .88rem; font-weight: 700; }
+    td { color: #26334a; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:first-child td { color: #2457c5; font-weight: 700; }
+    tbody tr:hover { background: #f8faff; }
+    .empty { padding: 28px 20px; color: #526078; text-align: center; }
+    .note { margin: 14px 2px; color: #637089; font-size: .84rem; }
+    .sheet-link { color: #2457c5; font-weight: 650; }
     .sheet-link:focus-visible { outline: 3px solid #91b4ff; outline-offset: 2px; }
     @media (max-width: 560px) {
       main { margin: 28px auto; }
-      .heading { align-items: flex-start; }
+      .heading, .toolbar { align-items: flex-start; }
+      th, td { padding: 11px 14px; }
     }
   </style>
 </head>
@@ -64,9 +84,107 @@
       <a class="page-link" href="Index.html">Home</a>
     </header>
     <section class="card" aria-label="Live house points ladder">
-      <p>The live ladder will use the house points data you select from the shared Google Sheet.</p>
-      <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1k3m8QPVJctwcXX-jmMzKU6Fl3bh8u7of7PbEo4xHx_Y/edit" target="_blank" rel="noopener noreferrer">Open the Google Sheet</a>
+      <div class="toolbar">
+        <p id="status" role="status" aria-live="polite">Loading the latest data…</p>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap" id="table-container"></div>
     </section>
+    <p class="note">Showing cells M3:N6 from the shared Google Sheet. The ladder refreshes automatically every minute. <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1k3m8QPVJctwcXX-jmMzKU6Fl3bh8u7of7PbEo4xHx_Y/edit" target="_blank" rel="noopener noreferrer">Open the Google Sheet</a></p>
   </main>
+
+  <script>
+    const sheetQueryUrl = "https://docs.google.com/spreadsheets/d/1k3m8QPVJctwcXX-jmMzKU6Fl3bh8u7of7PbEo4xHx_Y/gviz/tq?range=M3%3AN6&headers=0";
+    const statusElement = document.getElementById("status");
+    const refreshButton = document.getElementById("refresh");
+    const tableContainer = document.getElementById("table-container");
+    let loading = false;
+
+    function setStatus(message, state) {
+      statusElement.textContent = message;
+      statusElement.dataset.state = state || "";
+    }
+
+    function getPoints(dataTable, row) {
+      const rawPoints = dataTable.getValue(row, 1);
+      if (typeof rawPoints === "number") return rawPoints;
+
+      const pointsText = String(rawPoints || "").replace(/,/g, "").trim();
+      if (!pointsText) return Number.NEGATIVE_INFINITY;
+      const points = Number(pointsText);
+      return Number.isFinite(points) ? points : Number.NEGATIVE_INFINITY;
+    }
+
+    function displayData(dataTable) {
+      const rows = Array.from({ length: dataTable.getNumberOfRows() }, (_, row) => row);
+      rows.sort((left, right) => getPoints(dataTable, right) - getPoints(dataTable, left));
+
+      if (rows.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "empty";
+        emptyMessage.textContent = "There is no house points data in cells M3:N6 yet.";
+        tableContainer.replaceChildren(emptyMessage);
+        return;
+      }
+
+      const table = document.createElement("table");
+      const head = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["House", "Points"].forEach((label) => {
+        const heading = document.createElement("th");
+        heading.scope = "col";
+        heading.textContent = label;
+        headerRow.appendChild(heading);
+      });
+      head.appendChild(headerRow);
+      table.appendChild(head);
+
+      const body = document.createElement("tbody");
+      rows.forEach((row) => {
+        const tableRow = document.createElement("tr");
+        const houseCell = document.createElement("td");
+        const pointsCell = document.createElement("td");
+        houseCell.textContent = dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "";
+        pointsCell.textContent = dataTable.getFormattedValue(row, 1) || dataTable.getValue(row, 1) || "0";
+        tableRow.append(houseCell, pointsCell);
+        body.appendChild(tableRow);
+      });
+      table.appendChild(body);
+      tableContainer.replaceChildren(table);
+    }
+
+    function loadSheetData() {
+      if (loading) return;
+      loading = true;
+      refreshButton.disabled = true;
+      setStatus("Loading the latest data…");
+
+      const query = new google.visualization.Query(sheetQueryUrl);
+      query.setTimeout(15000);
+      query.send((response) => {
+        loading = false;
+        refreshButton.disabled = false;
+
+        if (response.isError()) {
+          setStatus("Could not load cells M3:N6. Check the sheet sharing settings and try again.", "error");
+          return;
+        }
+
+        displayData(response.getDataTable());
+        setStatus(`Last updated ${new Date().toLocaleTimeString()}.`);
+      });
+    }
+
+    refreshButton.addEventListener("click", loadSheetData);
+
+    if (window.google && window.google.charts) {
+      google.charts.load("current", { packages: ["table"] });
+      google.charts.setOnLoadCallback(loadSheetData);
+      window.setInterval(loadSheetData, 60000);
+    } else {
+      refreshButton.disabled = true;
+      setStatus("Could not load the Google Sheets viewer. Please reload the page.", "error");
+    }
+  </script>
 </body>
 </html>
