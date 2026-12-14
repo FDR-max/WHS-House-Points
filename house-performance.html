@@ -115,7 +115,7 @@
           if (Number.isFinite(value)) highestPoints = Math.max(highestPoints, value);
         }
       }
-      const yAxisMaximum = Math.max(20, Math.ceil((highestPoints + 20) / 20) * 20);
+      const yAxisMaximum = Math.max(20, Math.ceil(highestPoints / 20) * 20 + 20);
       const fallbackColors = [houseColors.red, houseColors.yellow, houseColors.blue, houseColors.green];
       const series = {};
       for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
@@ -132,7 +132,7 @@
           viewWindowMode: "explicit",
           viewWindow: { min: 0, max: yAxisMaximum },
           ticks: Array.from({ length: yAxisMaximum / 10 + 1 }, (_, tick) => tick * 10),
-          gridlines: { color: "#e7ebf2" }
+          gridlines: { color: "#e7ebf2", count: yAxisMaximum / 10 + 1 }
         },
         legend: { position: "bottom" },
         interpolateNulls: false,
