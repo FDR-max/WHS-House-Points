@@ -77,6 +77,14 @@
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover { background: #f8faff; }
     .empty { padding: 28px 20px; color: #526078; text-align: center; }
+    #winner {
+      margin: 0;
+      padding: 16px 20px;
+      border-top: 1px solid #e7ebf2;
+      color: #2457c5;
+      font-weight: 700;
+      text-align: center;
+    }
 
     .note { margin: 14px 2px; color: #637089; font-size: .84rem; }
 
@@ -99,6 +107,7 @@
         <button id="refresh" type="button">Refresh</button>
       </div>
       <div class="table-wrap" id="table-container"></div>
+      <p id="winner" aria-live="polite">Calculating the winner…</p>
     </section>
     <p class="note">Data is read-only and updated from the shared Google Sheet.</p>
   </main>
@@ -108,11 +117,54 @@
     const statusElement = document.getElementById("status");
     const refreshButton = document.getElementById("refresh");
     const tableContainer = document.getElementById("table-container");
+    const winnerElement = document.getElementById("winner");
     let loading = false;
 
     function setStatus(message, state) {
       statusElement.textContent = message;
       statusElement.dataset.state = state || "";
+    }
+
+    function displayWinner(dataTable) {
+      if (dataTable.getNumberOfColumns() < 2 || dataTable.getNumberOfRows() === 0) {
+        winnerElement.textContent = "There is no winner yet.";
+        return;
+      }
+
+      let highestScore = null;
+      let winnerRows = [];
+
+      for (let row = 0; row < dataTable.getNumberOfRows(); row += 1) {
+        const rawScore = dataTable.getValue(row, 1);
+        const score = typeof rawScore === "number"
+          ? rawScore
+          : Number(String(rawScore || "").replace(/,/g, ""));
+
+        if (!Number.isFinite(score)) continue;
+
+        if (highestScore === null || score > highestScore) {
+          highestScore = score;
+          winnerRows = [row];
+        } else if (score === highestScore) {
+          winnerRows.push(row);
+        }
+      }
+
+      if (highestScore === null) {
+        winnerElement.textContent = "There is no winner yet.";
+        return;
+      }
+
+      const names = winnerRows.map((row) => (
+        dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "Unknown"
+      ));
+      const formattedScore = dataTable.getFormattedValue(winnerRows[0], 1) || highestScore;
+
+      if (names.length === 1) {
+        winnerElement.textContent = `The winner is ${names[0]} with ${formattedScore} points.`;
+      } else {
+        winnerElement.textContent = `The winners are ${names.join(" and ")} with ${formattedScore} points.`;
+      }
     }
 
     function displayData(dataTable) {
@@ -141,6 +193,7 @@
       }
       table.appendChild(body);
       tableContainer.replaceChildren(table);
+      displayWinner(dataTable);
 
       if (dataTable.getNumberOfRows() === 0) {
         const emptyMessage = document.createElement("p");
