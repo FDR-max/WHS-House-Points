@@ -150,7 +150,7 @@
         }
       }
 
-      if (highestScore === null) {
+      if (highestScore === null || highestScore <= 0) {
         winnerElement.textContent = "There is no winner yet.";
         return;
       }
