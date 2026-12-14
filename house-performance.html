@@ -115,7 +115,7 @@
           if (Number.isFinite(value)) highestPoints = Math.max(highestPoints, value);
         }
       }
-      const yAxisMaximum = Math.max(20, Math.ceil(highestPoints / 20) * 20 + 20);
+      const yAxisMaximum = Math.max(20, Math.ceil(highestPoints / 20) * 20 + 10);
       const fallbackColors = [houseColors.red, houseColors.yellow, houseColors.blue, houseColors.green];
       const series = {};
       for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
