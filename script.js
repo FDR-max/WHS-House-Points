@@ -1,0 +1,91 @@
+const sheetQueryUrl = "https://docs.google.com/spreadsheets/d/1k3m8QPVJctwcXX-jmMzKU6Fl3bh8u7of7PbEo4xHx_Y/gviz/tq?range=M3%3AN6&headers=0";
+const statusElement = document.getElementById("status");
+const refreshButton = document.getElementById("refresh");
+const tableContainer = document.getElementById("table-container");
+let loading = false;
+
+function setStatus(message, state) {
+  statusElement.textContent = message;
+  statusElement.dataset.state = state || "";
+}
+
+function getPoints(dataTable, row) {
+  const rawPoints = dataTable.getValue(row, 1);
+  if (typeof rawPoints === "number") return rawPoints;
+
+  const pointsText = String(rawPoints || "").replace(/,/g, "").trim();
+  if (!pointsText) return Number.NEGATIVE_INFINITY;
+  const points = Number(pointsText);
+  return Number.isFinite(points) ? points : Number.NEGATIVE_INFINITY;
+}
+
+function displayData(dataTable) {
+  const rows = Array.from({ length: dataTable.getNumberOfRows() }, (_, row) => row);
+  rows.sort((left, right) => getPoints(dataTable, right) - getPoints(dataTable, left));
+
+  if (rows.length === 0) {
+    const emptyMessage = document.createElement("p");
+    emptyMessage.className = "empty";
+    emptyMessage.textContent = "There is no house points data in cells M3:N6 yet.";
+    tableContainer.replaceChildren(emptyMessage);
+    return;
+  }
+
+  const table = document.createElement("table");
+  const head = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  ["House", "Points"].forEach((label) => {
+    const heading = document.createElement("th");
+    heading.scope = "col";
+    heading.textContent = label;
+    headerRow.appendChild(heading);
+  });
+  head.appendChild(headerRow);
+  table.appendChild(head);
+
+  const body = document.createElement("tbody");
+  rows.forEach((row) => {
+    const tableRow = document.createElement("tr");
+    const houseCell = document.createElement("td");
+    const pointsCell = document.createElement("td");
+    houseCell.textContent = dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "";
+    pointsCell.textContent = dataTable.getFormattedValue(row, 1) || dataTable.getValue(row, 1) || "0";
+    tableRow.append(houseCell, pointsCell);
+    body.appendChild(tableRow);
+  });
+  table.appendChild(body);
+  tableContainer.replaceChildren(table);
+}
+
+function loadSheetData() {
+  if (loading) return;
+  loading = true;
+  refreshButton.disabled = true;
+  setStatus("Loading the latest data…");
+
+  const query = new google.visualization.Query(sheetQueryUrl);
+  query.setTimeout(15000);
+  query.send((response) => {
+    loading = false;
+    refreshButton.disabled = false;
+
+    if (response.isError()) {
+      setStatus("Could not load cells M3:N6. Check the sheet sharing settings and try again.", "error");
+      return;
+    }
+
+    displayData(response.getDataTable());
+    setStatus(`Last updated ${new Date().toLocaleTimeString()}.`);
+  });
+}
+
+refreshButton.addEventListener("click", loadSheetData);
+
+if (window.google && window.google.charts) {
+  google.charts.load("current", { packages: ["table"] });
+  google.charts.setOnLoadCallback(loadSheetData);
+  window.setInterval(loadSheetData, 60000);
+} else {
+  refreshButton.disabled = true;
+  setStatus("Could not load the Google Sheets viewer. Please reload the page.", "error");
+}
