@@ -28,6 +28,18 @@ function getHouseColorClass(name) {
   return "";
 }
 
+function getOrdinal(position) {
+  const remainder = position % 100;
+  if (remainder >= 11 && remainder <= 13) return `${position}th`;
+
+  switch (position % 10) {
+    case 1: return `${position}st`;
+    case 2: return `${position}nd`;
+    case 3: return `${position}rd`;
+    default: return `${position}th`;
+  }
+}
+
 function displayData(dataTable) {
   const rows = Array.from({ length: dataTable.getNumberOfRows() }, (_, row) => row);
   rows.sort((left, right) => getPoints(dataTable, right) - getPoints(dataTable, left));
@@ -41,13 +53,18 @@ function displayData(dataTable) {
   }
 
   const houseCards = document.createDocumentFragment();
-  rows.forEach((row) => {
+  rows.forEach((row, index) => {
     const name = dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "House";
     const points = dataTable.getFormattedValue(row, 1) || dataTable.getValue(row, 1) || "0";
     const houseCard = document.createElement("article");
     houseCard.classList.add("house-card");
     const houseColorClass = getHouseColorClass(name);
     if (houseColorClass) houseCard.classList.add(houseColorClass);
+
+    const housePosition = document.createElement("span");
+    housePosition.className = "house-position";
+    housePosition.textContent = getOrdinal(index + 1);
+    housePosition.setAttribute("aria-label", `Position ${index + 1}`);
 
     const houseName = document.createElement("h2");
     houseName.className = "house-name";
@@ -61,7 +78,7 @@ function displayData(dataTable) {
     scoreValue.textContent = points;
     houseScore.append(scoreLabel, scoreValue);
 
-    houseCard.append(houseName, houseScore);
+    houseCard.append(housePosition, houseName, houseScore);
     houseCards.appendChild(houseCard);
   });
   houseContainer.replaceChildren(houseCards);
