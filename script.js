@@ -1,7 +1,7 @@
 const sheetQueryUrl = "https://docs.google.com/spreadsheets/d/1k3m8QPVJctwcXX-jmMzKU6Fl3bh8u7of7PbEo4xHx_Y/gviz/tq?range=M3%3AN6&headers=0";
 const statusElement = document.getElementById("status");
 const refreshButton = document.getElementById("refresh");
-const tableContainer = document.getElementById("table-container");
+const houseContainer = document.getElementById("house-container");
 let loading = false;
 
 function setStatus(message, state) {
@@ -19,6 +19,15 @@ function getPoints(dataTable, row) {
   return Number.isFinite(points) ? points : Number.NEGATIVE_INFINITY;
 }
 
+function getHouseColorClass(name) {
+  const team = String(name).toLowerCase();
+  if (/\bblue\b/.test(team)) return "house-blue";
+  if (/\byellow\b/.test(team)) return "house-yellow";
+  if (/\bgreen\b/.test(team)) return "house-green";
+  if (/\bred\b/.test(team)) return "house-red";
+  return "";
+}
+
 function displayData(dataTable) {
   const rows = Array.from({ length: dataTable.getNumberOfRows() }, (_, row) => row);
   rows.sort((left, right) => getPoints(dataTable, right) - getPoints(dataTable, left));
@@ -27,34 +36,35 @@ function displayData(dataTable) {
     const emptyMessage = document.createElement("p");
     emptyMessage.className = "empty";
     emptyMessage.textContent = "There is no house points data in cells M3:N6 yet.";
-    tableContainer.replaceChildren(emptyMessage);
+    houseContainer.replaceChildren(emptyMessage);
     return;
   }
 
-  const table = document.createElement("table");
-  const head = document.createElement("thead");
-  const headerRow = document.createElement("tr");
-  ["House", "Points"].forEach((label) => {
-    const heading = document.createElement("th");
-    heading.scope = "col";
-    heading.textContent = label;
-    headerRow.appendChild(heading);
-  });
-  head.appendChild(headerRow);
-  table.appendChild(head);
-
-  const body = document.createElement("tbody");
+  const houseCards = document.createDocumentFragment();
   rows.forEach((row) => {
-    const tableRow = document.createElement("tr");
-    const houseCell = document.createElement("td");
-    const pointsCell = document.createElement("td");
-    houseCell.textContent = dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "";
-    pointsCell.textContent = dataTable.getFormattedValue(row, 1) || dataTable.getValue(row, 1) || "0";
-    tableRow.append(houseCell, pointsCell);
-    body.appendChild(tableRow);
+    const name = dataTable.getFormattedValue(row, 0) || dataTable.getValue(row, 0) || "House";
+    const points = dataTable.getFormattedValue(row, 1) || dataTable.getValue(row, 1) || "0";
+    const houseCard = document.createElement("article");
+    houseCard.classList.add("house-card");
+    const houseColorClass = getHouseColorClass(name);
+    if (houseColorClass) houseCard.classList.add(houseColorClass);
+
+    const houseName = document.createElement("h2");
+    houseName.className = "house-name";
+    houseName.textContent = name;
+
+    const houseScore = document.createElement("p");
+    houseScore.className = "house-score";
+    const scoreLabel = document.createElement("span");
+    scoreLabel.textContent = "Points";
+    const scoreValue = document.createElement("strong");
+    scoreValue.textContent = points;
+    houseScore.append(scoreLabel, scoreValue);
+
+    houseCard.append(houseName, houseScore);
+    houseCards.appendChild(houseCard);
   });
-  table.appendChild(body);
-  tableContainer.replaceChildren(table);
+  houseContainer.replaceChildren(houseCards);
 }
 
 function loadSheetData() {
