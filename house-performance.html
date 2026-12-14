@@ -108,7 +108,10 @@
       let highestPoints = 0;
       for (let row = 0; row < dataTable.getNumberOfRows(); row += 1) {
         for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
-          const value = Number(dataTable.getValue(row, column));
+          const rawValue = dataTable.getValue(row, column);
+          const value = typeof rawValue === "number"
+            ? rawValue
+            : Number(String(rawValue ?? "").replace(/,/g, "").trim());
           if (Number.isFinite(value)) highestPoints = Math.max(highestPoints, value);
         }
       }
@@ -126,6 +129,7 @@
         hAxis: { title: "Event", slantedText: true, slantedTextAngle: 45 },
         vAxis: {
           title: "Points",
+          viewWindowMode: "explicit",
           viewWindow: { min: 0, max: yAxisMaximum },
           ticks: Array.from({ length: yAxisMaximum / 50 + 1 }, (_, tick) => tick * 50),
           gridlines: { color: "#e7ebf2" }
