@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="See how each house has performed at recent WHS events.">
   <title>House Event Performance | WHS House Points</title>
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -15,7 +16,7 @@
 
     * { box-sizing: border-box; }
     body { margin: 0; min-width: 320px; }
-    main { width: min(900px, calc(100% - 32px)); margin: 48px auto; }
+    main { width: min(1000px, calc(100% - 32px)); margin: 48px auto; }
     .heading {
       display: flex;
       align-items: center;
@@ -24,29 +25,46 @@
       margin-bottom: 20px;
     }
     h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.4rem); }
-    .page-link {
+    .page-link, button {
       flex: 0 0 auto;
       padding: 8px 12px;
+      border: 0;
       border-radius: 7px;
       color: #fff;
       background: #2457c5;
+      font: inherit;
       font-size: .9rem;
       font-weight: 650;
-      text-decoration: none;
+      cursor: pointer;
     }
-    .page-link:hover { background: #1948ad; }
-    .page-link:focus-visible { outline: 3px solid #91b4ff; outline-offset: 2px; }
+    .page-link { text-decoration: none; }
+    .page-link:hover, button:hover { background: #1948ad; }
+    .page-link:focus-visible, button:focus-visible { outline: 3px solid #91b4ff; outline-offset: 2px; }
+    button:disabled { cursor: wait; opacity: .65; }
     .card {
-      padding: 24px;
+      overflow: hidden;
       border: 1px solid #dce3ee;
       border-radius: 12px;
       background: #fff;
       box-shadow: 0 8px 24px rgb(23 32 51 / 6%);
     }
-    .card p { margin: 0; color: #526078; line-height: 1.6; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 20px;
+      border-bottom: 1px solid #e7ebf2;
+    }
+    #status { margin: 0; color: #526078; font-size: .95rem; }
+    #status[data-state="error"] { color: #b42318; }
+    #chart { width: 100%; min-height: 430px; }
+    .note { margin: 14px 2px; color: #637089; font-size: .84rem; }
     @media (max-width: 560px) {
       main { margin: 28px auto; }
-      .heading { align-items: flex-start; }
+      .heading, .toolbar { align-items: flex-start; }
+      .toolbar { flex-direction: column; }
+      #chart { min-height: 380px; }
     }
   </style>
 </head>
@@ -57,8 +75,101 @@
       <a class="page-link" href="Index.html">Home</a>
     </header>
     <section class="card" aria-label="House performance by event">
-      <p>Recent event performance will be shown here once the event data is available.</p>
+      <div class="toolbar">
+        <p id="status" role="status" aria-live="polite">Loading recent event data…</p>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+      <div id="chart" role="img" aria-label="Line chart showing house points at recent events"></div>
     </section>
+    <p class="note">Showing event performance from cells M14:Q44 in the linked Google Sheet. The chart refreshes automatically every minute.</p>
   </main>
+
+  <script>
+    const sheetQueryUrl = "https://docs.google.com/spreadsheets/d/1k3m8QPVJctwcXX-jmMzKU6Fl3bh8u7of7PbEo4xHx_Y/gviz/tq?range=M14%3AQ44&headers=1";
+    const statusElement = document.getElementById("status");
+    const refreshButton = document.getElementById("refresh");
+    const chartElement = document.getElementById("chart");
+    const chart = new google.visualization.LineChart(chartElement);
+    const houseColors = {
+      red: "#b42318",
+      yellow: "#d2a900",
+      blue: "#2457c5",
+      green: "#16803c"
+    };
+    let loading = false;
+    let latestDataTable = null;
+
+    function setStatus(message, state) {
+      statusElement.textContent = message;
+      statusElement.dataset.state = state || "";
+    }
+
+    function getChartOptions(dataTable) {
+      const fallbackColors = [houseColors.red, houseColors.yellow, houseColors.blue, houseColors.green];
+      const series = {};
+      for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
+        const label = String(dataTable.getColumnLabel(column) || "").toLowerCase();
+        const houseName = Object.keys(houseColors).find((name) => label.includes(name));
+        series[column - 1] = { color: houseName ? houseColors[houseName] : fallbackColors[column - 1] };
+      }
+
+      return {
+        chartArea: { left: 70, top: 24, width: "82%", height: "68%" },
+        hAxis: { title: "Event", slantedText: true, slantedTextAngle: 45 },
+        vAxis: {
+          title: "Points",
+          viewWindow: { min: 0, max: 300 },
+          ticks: Array.from({ length: 11 }, (_, tick) => tick * 30),
+          gridlines: { color: "#e7ebf2" }
+        },
+        legend: { position: "bottom" },
+        interpolateNulls: false,
+        lineWidth: 3,
+        pointSize: 5,
+        series
+      };
+    }
+
+    function drawChart(dataTable) {
+      if (dataTable.getNumberOfColumns() !== 5) {
+        setStatus("Expected an event column and four house columns in cells M14:Q44.", "error");
+        return;
+      }
+
+      latestDataTable = dataTable;
+      chart.draw(dataTable, getChartOptions(dataTable));
+      setStatus(`Last updated ${new Date().toLocaleTimeString()}.`);
+    }
+
+    function loadSheetData() {
+      if (loading) return;
+      loading = true;
+      refreshButton.disabled = true;
+      setStatus("Loading recent event data…");
+
+      const query = new google.visualization.Query(sheetQueryUrl);
+      query.setTimeout(15000);
+      query.send((response) => {
+        loading = false;
+        refreshButton.disabled = false;
+
+        if (response.isError()) {
+          setStatus("Could not load cells M14:Q44. Check the sheet sharing settings and try again.", "error");
+          return;
+        }
+
+        drawChart(response.getDataTable());
+      });
+    }
+
+    refreshButton.addEventListener("click", loadSheetData);
+    window.addEventListener("resize", () => {
+      if (latestDataTable) chart.draw(latestDataTable, getChartOptions(latestDataTable));
+    });
+
+    google.charts.load("current", { packages: ["corechart"] });
+    google.charts.setOnLoadCallback(loadSheetData);
+    window.setInterval(loadSheetData, 60000);
+  </script>
 </body>
 </html>
