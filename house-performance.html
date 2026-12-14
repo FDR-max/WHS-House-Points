@@ -142,34 +142,34 @@
       };
     }
 
-    function hasHousePoints(dataTable, row) {
-      for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
-        const rawValue = dataTable.getValue(row, column);
-        const points = typeof rawValue === "number"
-          ? rawValue
-          : Number(String(rawValue ?? "").replace(/,/g, "").trim());
-        if (Number.isFinite(points) && String(rawValue ?? "").trim() !== "") return true;
-      }
-      return false;
+    function getNumericPoints(value) {
+      if (value === null || value === undefined || String(value).trim() === "") return null;
+      const points = typeof value === "number"
+        ? value
+        : Number(String(value).replace(/,/g, "").trim());
+      return Number.isFinite(points) ? points : null;
     }
 
     function getChartData(dataTable) {
       const chartData = new google.visualization.DataTable();
-      for (let column = 0; column < dataTable.getNumberOfColumns(); column += 1) {
-        chartData.addColumn(dataTable.getColumnType(column), dataTable.getColumnLabel(column));
+      chartData.addColumn("string", dataTable.getColumnLabel(0) || "Week");
+      for (let column = 1; column < dataTable.getNumberOfColumns(); column += 1) {
+        chartData.addColumn("number", dataTable.getColumnLabel(column));
       }
 
       for (let row = 0; row < dataTable.getNumberOfRows(); row += 1) {
-        if (hasHousePoints(dataTable, row)) {
-          chartData.addRow(Array.from(
-            { length: dataTable.getNumberOfColumns() },
-            (_, column) => dataTable.getValue(row, column)
-          ));
+        const points = Array.from(
+          { length: dataTable.getNumberOfColumns() - 1 },
+          (_, index) => getNumericPoints(dataTable.getValue(row, index + 1))
+        );
+        if (points.some((value) => value !== null)) {
+          const week = dataTable.getFormattedValue(row, 0) || String(dataTable.getValue(row, 0) ?? "");
+          chartData.addRow([week, ...points]);
         }
       }
 
       if (chartData.getNumberOfRows() === 0) {
-        chartData.addRow([" ", null, null, null, null]);
+        chartData.addRow(["", null, null, null, null]);
       }
       return chartData;
     }
